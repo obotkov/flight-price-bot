@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 #
-# AviaBot — интерактивная установка в одну строку:
+# AviaBot — установка на сервер:
 #
-#   bash <(curl -fsSL https://raw.githubusercontent.com/obotkov/flight-price-bot/main/install.sh)
+#   curl -fsSL -o install.sh https://raw.githubusercontent.com/obotkov/flight-price-bot/main/install.sh && bash install.sh
 #
-# Скрипт спросит по шагам: токен бота, токен цен (опционально), период проверок,
-# сам создаст .env (править руками не нужно), поставит зависимости и, если
-# доступен systemd, оформит всё как сервис с автозапуском.
+# В процессе установки спросит два токена:
+#   1) токен бота от @BotFather;
+#   2) токен Aviasales/Travelpayouts (Enter — пропустить, будет демо-режим).
+# Оба запишутся в .env (править конфиг руками не нужно), после чего бот
+# сразу запустится (через systemd-службу с автозапуском, если доступен systemd).
 #
 # Неинтерактивный режим (для автоматизации):
 #   BOT_TOKEN=xxx TRAVELPAYOUTS_TOKEN=yyy bash install.sh --yes
@@ -19,8 +21,8 @@ BRANCH="${BRANCH:-main}"
 INSTALL_DIR="${INSTALL_DIR:-$HOME/avia-bot}"
 BOT_TOKEN=""
 TP_TOKEN=""
-CHECK_INTERVAL=""
-CURRENCY=""
+CHECK_INTERVAL="3"
+CURRENCY="rub"
 ASSUME_YES=0
 NO_SERVICE=0
 
@@ -35,7 +37,7 @@ while [[ $# -gt 0 ]]; do
     --no-service) NO_SERVICE=1; shift ;;
     --yes|-y)     ASSUME_YES=1; shift ;;
     -h|--help)
-      sed -n '2,14p' "$0"; exit 0 ;;
+      sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Неизвестный аргумент: $1" >&2; exit 1 ;;
   esac
 done
@@ -107,13 +109,13 @@ python3 -m venv --help >/dev/null 2>&1 \
   || die "Не найден модуль venv (установите: sudo apt install python3-venv)"
 command -v git >/dev/null || die "Нужен git"
 
-# ---------- 3. спрашиваем детали по шагам ----------
+# ---------- 3. спрашиваем токены по шагам ----------
 echo
-log "Настройка AviaBot (можно пропускать шаги и изменить потом в $INSTALL_DIR/.env)"
+log "Настройка AviaBot (конфиг .env будет создан автоматически)"
 echo
 
 if [[ -z "$BOT_TOKEN" ]]; then
-  ask "Шаг 1/3. Токен бота от @BotFather (обязательно)" "" BOT_TOKEN
+  ask "Шаг 1/2. Токен бота от @BotFather (обязательно)" "" BOT_TOKEN
 fi
 while [[ -z "$BOT_TOKEN" ]]; do
   warn "Токен бота обязателен. Создайте бота: https://t.me/BotFather -> /newbot"
@@ -123,34 +125,19 @@ done
   || warn "Токен выглядит нестандартно — убедитесь, что скопировали его целиком."
 
 if [[ -z "$TP_TOKEN" ]]; then
-  ask "Шаг 2/3. Токен цен Aviasales/Travelpayouts (Enter — пропустить, будет демо-режим)" "" TP_TOKEN
-fi
-
-if [[ -z "$CHECK_INTERVAL" ]]; then
-  ask "Шаг 3/3. Как часто проверять цены, часов? (по умолчанию 3)" "3" CHECK_INTERVAL
+  ask "Шаг 2/2. Токен Aviasales/Travelpayouts (Enter — пропустить, будет демо-режим)" "" TP_TOKEN
 fi
 [[ "$CHECK_INTERVAL" =~ ^[0-9]+$ ]] && [[ "$CHECK_INTERVAL" -ge 1 ]] \
   || { warn "Некорректный интервал, использую 3"; CHECK_INTERVAL=3; }
 
-if [[ -z "$CURRENCY" ]]; then
-  CURRENCY="rub"
-fi
-
 # ---------- 4. пишем .env ----------
 ENV_FILE="$INSTALL_DIR/.env"
 if [[ -f "$ENV_FILE" ]] && [[ "$ASSUME_YES" != "1" ]]; then
-  if confirm "Файл .env уже существует. Перезаписать его новыми значениями?"; then
-    :
-  else
-    log "Оставляю существующий .env без изменений."
-    # перечитываем интервал из существующего конфига
-    CHECK_INTERVAL="$(grep -E '^CHECK_INTERVAL_HOURS=' "$ENV_FILE" | cut -d= -f2 || true)"
-    [[ "$CHECK_INTERVAL" =~ ^[0-9]+$ ]] || CHECK_INTERVAL=3
-  fi
+  confirm "Файл .env уже существует. Перезаписать его новыми токенами?" \
+    || die "Отменено: перезапустите установку или удалите $ENV_FILE"
 fi
 
-if [[ ! -f "$ENV_FILE" || "$ASSUME_YES" == "1" ]]; then
-  cat > "$ENV_FILE" <<EOF
+cat > "$ENV_FILE" <<EOF
 # Создано установщиком AviaBot $(date +%F\ %T)
 BOT_TOKEN=$BOT_TOKEN
 TRAVELPAYOUTS_TOKEN=$TP_TOKEN
@@ -160,9 +147,8 @@ CHECK_INTERVAL_HOURS=$CHECK_INTERVAL
 MAX_REQUESTS_PER_WATCH=9
 PRICE_DROP_PERCENT=10
 EOF
-  chmod 600 "$ENV_FILE"
-  log ".env записан: $ENV_FILE (права 600)"
-fi
+chmod 600 "$ENV_FILE"
+log "Токены записаны в конфиг: $ENV_FILE (права 600)"
 
 # ---------- 5. зависимости ----------
 log "Создаю виртуальное окружение и ставлю зависимости"

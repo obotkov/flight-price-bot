@@ -13,28 +13,28 @@
 - Кнопки у каждого отслеживания: «Проверить сейчас», «Пауза/Возобновить», «Удалить».
 - Команды: `/new`, `/watches`, `/check`, `/cancel`, `/help`.
 
-## Установка на сервер в одну строку
+## Установка на сервер
 
-На чистом сервере (Ubuntu/Debian с python3) достаточно выполнить:
+На чистом сервере (Ubuntu/Debian с python3 и git) достаточно выполнить одну строку —
+она скачивает установочный файл и запускает его:
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/obotkov/flight-price-bot/main/install.sh)
+curl -fsSL -o install.sh https://raw.githubusercontent.com/obotkov/flight-price-bot/main/install.sh && bash install.sh
 ```
 
-Скрипт спросит по шагам (править конфиг руками не нужно):
+В процессе установки скрипт спросит два токена (править конфиг руками не нужно):
 
 1. **Токен бота** от @BotFather (обязательно);
-2. **Токен цен** Aviasales/Travelpayouts (Enter — пропустить, будет демо-режим);
-3. **Частоту проверок** в часах (по умолчанию 3).
+2. **Токен Aviasales/Travelpayouts** (Enter — пропустить, будет демо-режим).
 
-Дальше он сам: склонирует репозиторий, создаст `.env` (права 600), поставит
-зависимости в venv и, если есть systemd, оформит бота как службу `avia-bot`
-с автозапуском и перезапуском при падении.
+Они запишутся в `.env` (права 600), после чего установщик поставит зависимости
+и сразу запустит бота: если есть systemd — как службу `avia-bot` с автозапуском
+и перезапуском при падении.
 
 Неинтерактивный вариант (для автоматизации):
 
 ```bash
-BOT_TOKEN=xxx TRAVELPAYOUTS_TOKEN=yyy bash <(curl -fsSL https://raw.githubusercontent.com/obotkov/flight-price-bot/main/install.sh) --yes
+BOT_TOKEN=xxx TRAVELPAYOUTS_TOKEN=yyy bash install.sh --yes
 ```
 
 Полезные флаги установщика: `--dir <путь>` (другой каталог установки),
